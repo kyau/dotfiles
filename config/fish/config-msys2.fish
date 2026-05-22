@@ -1,4 +1,4 @@
-# $KYAULabs: config-msys64.fish,v 1.0.2 2022/11/23 18:27:36 kyau Exp $
+# $KYAULabs: config.fish,v 1.0.3 2026/05/21 21:52:58 -0700 kyau Exp $
 
 # Null the default fish greeting
 set fish_greeting
@@ -64,7 +64,7 @@ if status --is-interactive
     set -x GPG_TTY (tty)
     set -x SSH_AUTH_SOCK (gpgconf --list-dirs agent-ssh-socket)
     set -x EDITOR "subl -w"
-    set -x PATH "$HOME/bin" "/c/Program Files/Sublime Text" "/mingw64/bin" "/opt/bin" $MSYS2_PATH "/c/ProgramData/chocolatey/bin" "/c/Program Files/dotnet" "/c/ProgramData/chocolatey/lib/mpv.install/tools" $ORIGINAL_PATH
+    set -x PATH "$HOME/bin" "/c/Program Files/Sublime Text" "/ucrt64/bin" "/mingw64/bin" "/opt/bin" $MSYS2_PATH "/c/Program Files/dotnet"$ORIGINAL_PATH
     set -x PAGER "less"
     set -x LESS "-RSM~gIsw"
     set -x DOTNET_CLI_TELEMETRY_OPTOUT 1
