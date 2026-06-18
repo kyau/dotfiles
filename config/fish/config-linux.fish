@@ -1,4 +1,4 @@
-# $KYAULabs: config.fish,v 1.2.2 2020/02/29 22:50:01 kyau Exp $
+# $KYAULabs: config.fish,v 1.2.3 2026/06/18 00:24:17 kyau Exp $
 
 # General {{{
 # Set a proper umask
@@ -23,7 +23,7 @@ if status --is-interactive
 	if test -e /usr/bin/ruby
 		set -l _RUBY_PATH (ruby -e 'puts Gem.user_dir')
 	end
-	set -x PATH "$HOME/bin" "$_RUBY_PATH/bin" "/usr/sbin" "/usr/local/sbin" $PATH
+	set -x PATH "$HOME/bin" "$HOME/.local/bin" "$_RUBY_PATH/bin" "/usr/sbin" "/usr/local/sbin" $PATH
 	set -x CLICOLOR "1"
 	set -x LC_ALL "en_US.UTF-8"
 	set -x LC_CTYPE "en_US.UTF-8"
@@ -76,6 +76,18 @@ if status --is-interactive
 end
 # }}}
 # Starship (https://starship.rs) {{{
+switch $HOSTNAME
+  case arrakis.kyaulabs.com
+    set -gx STARSHIP_LOCATION "NYCB030"
+  case blackbox.kyaulabs.com
+    set -gx STARSHIP_LOCATION "NYCB006R"
+  case chloe.kyaulabs.com
+    set -gx STARSHIP_LOCATION "CHI2Z026"
+  case eternal.kyaulabs.com
+    set -gx STARSHIP_LOCATION "AMSD027"
+  case helios.kyaulabs.com
+    set -gx STARSHIP_LOCATION "US-WEST-OR"
+end
 starship init fish | source
 # }}}
 # Login Shell {{{

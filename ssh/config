@@ -1,4 +1,4 @@
-# $KYAULabs: config,v 1.2.1 2026/05/03 18:17:43 kyau Exp $
+# $KYAULabs: config,v 1.2.2 2026/06/18 00:05:39 kyau Exp $
 
 # KYAU Labs
 Host *.kyaulabs *.kyaulabs.com
@@ -7,7 +7,7 @@ Host *.kyaulabs *.kyaulabs.com
 	StreamLocalBindUnlink yes
 	RemoteForward /home/kyau/.gnupg/S.gpg-agent.extra /home/kyau/.gnupg/S.gpg-agent
 	
-	# Global
+# Global
 Host *
 	User kyau
 	Port 22
