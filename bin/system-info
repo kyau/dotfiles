@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+
+meter() {
+    local percent=$1
+    local width=20
+
+    local filled=$(( percent * width / 100 ))
+    local empty=$(( width - filled ))
+
+    local color
+
+    if (( percent < 50 )); then
+        color="\e[38;5;46m"      # Green
+    elif (( percent < 80 )); then
+        color="\e[38;5;226m"     # Yellow
+    else
+        color="\e[38;5;196m"     # Red
+    fi
+
+    printf "%b" "$color"
+
+    for ((i=0;i<filled;i++)); do
+        printf "█"
+    done
+
+    printf "\e[38;5;240m"
+
+    for ((i=0;i<empty;i++)); do
+        printf "░"
+    done
+
+    printf "\e[0m %3d%%" "$percent"
+}
+
+while true; do
+    clear
+
+    RESET="\e[0m"
+    CYAN="\e[38;5;45m"
+    BLUE="\e[38;5;39m"
+    PURPLE="\e[38;5;141m"
+    GRAY="\e[38;5;245m"
+    GREEN="\e[38;5;46m"
+    ORANGE="\e[38;5;208m"
+    YELLOW="\e[38;5;226m"
+
+    eval "$(
+        powershell.exe -NoProfile -Command '
+            $cpu = (Get-Counter "\Processor(_Total)\% Processor Time").CounterSamples.CookedValue
+            $mem = Get-CimInstance Win32_OperatingSystem
+
+            $used = [math]::Round(($mem.TotalVisibleMemorySize - $mem.FreePhysicalMemory)/1MB,2)
+            $total = [math]::Round($mem.TotalVisibleMemorySize/1MB,2)
+
+            Write-Output "CPU=$([math]::Round($cpu,0))"
+            Write-Output "RAM_USED=$used"
+            Write-Output "RAM_TOTAL=$total"
+        ' | tr -d '\r'
+    )"
+
+    IFS=',' read -r GPU_NAME GPU_UTIL GPU_TEMP GPU_FAN GPU_POWER GPU_VRAM_USED GPU_VRAM_TOTAL < <(
+        nvidia-smi \
+            --query-gpu=name,utilization.gpu,temperature.gpu,fan.speed,power.draw,memory.used,memory.total \
+            --format=csv,noheader,nounits
+    )
+
+    GPU_NAME="$(echo "$GPU_NAME" | sed 's/GeForce //')"
+    GPU_ARCH="$(nvidia-smi -q | awk -F': ' '/Architecture/{print $2; exit}')"
+
+    GPU_UTIL="${GPU_UTIL//[[:space:]]/}"
+    GPU_TEMP="${GPU_TEMP//[[:space:]]/}"
+    GPU_FAN="${GPU_FAN//[[:space:]]/}"
+    GPU_POWER="${GPU_POWER//[[:space:]]/}"
+    GPU_VRAM_USED="${GPU_VRAM_USED//[[:space:]]/}"
+    GPU_VRAM_TOTAL="${GPU_VRAM_TOTAL//[[:space:]]/}"
+
+    RAM_PERCENT=$(awk "BEGIN { printf \"%d\", ($RAM_USED/$RAM_TOTAL)*100 }")
+    VRAM_PERCENT=$(( GPU_VRAM_USED * 100 / GPU_VRAM_TOTAL ))
+
+    DATETIME=$(date --iso-8601=seconds)
+
+    printf "\n"
+
+    printf "${PURPLE}╭──────────────────────────────────────────────────────────────╮${RESET}\n"
+    printf "${PURPLE}│${RESET} 󰣇  ${CYAN}SYSTEM MONITOR${RESET}                                        ${PURPLE}│${RESET}\n"
+    printf "${PURPLE}╰──────────────────────────────────────────────────────────────╯${RESET}\n\n"
+
+    printf "󰃰  ${GRAY}%s${RESET}\n\n" "$DATETIME"
+
+    printf "${BLUE}󰍛 CPU${RESET}\n"
+    printf "   "
+    meter "$CPU"
+    printf "\n\n"
+
+    printf "${YELLOW}󰘚 RAM${RESET}\n"
+    printf "   "
+    meter "$RAM_PERCENT"
+    printf "\n"
+    printf "   ${GREEN}%s GB${RESET} / %s GB\n\n" \
+        "$RAM_USED" "$RAM_TOTAL"
+
+    printf "${GREEN}󰢮 GPU${RESET}\n"
+    printf "   %s ${GRAY}(%s)${RESET}\n\n" \
+        "$GPU_NAME" "$GPU_ARCH"
+
+    printf "   Usage : "
+    meter "$GPU_UTIL"
+    printf "\n"
+
+    printf "   VRAM  : "
+    meter "$VRAM_PERCENT"
+    printf "\n"
+
+    printf "   Temp  : ${ORANGE}󰔏 %s°C${RESET}\n" "$GPU_TEMP"
+    printf "   Fan   : ${CYAN}󰈐 %s%%${RESET}\n" "$GPU_FAN"
+    printf "   Power : ${YELLOW}󱐋 %s W${RESET}\n" "$GPU_POWER"
+    printf "   VRAM  : ${GREEN}%s GB${RESET} / %s GB\n" \
+        "$((GPU_VRAM_USED / 1024))" \
+        "$((GPU_VRAM_TOTAL / 1024))"
+
+    sleep 10
+done

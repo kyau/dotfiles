@@ -1,4 +1,4 @@
-# $KYAULabs: aliases.fish,v 1.0.8 2022/03/24 22:39:05 kyau Exp $
+# $KYAULabs: aliases.fish,v 1.0.9 2026/07/06 17:07:44 kyau Exp $
 
 # Abbreviations {{{
 abbr -a -- - 'cd -'
@@ -57,8 +57,9 @@ alias gitad="git add -A -n ."
 alias gitadd="git add -A ."
 alias gitlog="git log --graph --all --format=format:'%C(bold red)%h%C(reset) %C(white)-%C(reset) %C(reset)%s %C(bold green)(%ar)%C(reset) %C(bold cyan)[%an]%C(reset)%C(bold yellow)%d%C(reset)%n''''    %C(white)%b%C(reset)' --no-abbrev-commit"
 alias gitls="git ls-files -o --exclude-standard"
-alias pull="git pull origin"
+alias pull="git pull --ff-only origin"
 alias push="git push origin"
+alias pushf="git push --force-with-lease origin"
 # }}}
 # Aliases: ARK {{{
 alias ark="/home/kyau/bin/arkmanager"

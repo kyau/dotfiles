@@ -1,0 +1,2 @@
+#!/bin/bash
+yt-dlp --cookies "/c/Users/SeanBruen/ytdl_cookies.txt" --embed-subs --embed-thumbnail --embed-metadata $1

@@ -1,10 +1,10 @@
-# $KYAULabs: config.fish,v 1.0.4 2026/06/18 00:58:18 kyau Exp $
+# $KYAULabs: config-msys2.fish,v 1.0.3 2026/07/05 11:06:37 kyau Exp $
 
 # Null the default fish greeting
 set fish_greeting
 
 # Set the platform variable
-set -x FISH_PLATFORM (uname -s)
+set -gx FISH_PLATFORM (uname -s)
 
 # Set the window title
 function fish_title
@@ -58,16 +58,28 @@ function aliases_git -d "Git Command Aliases"
     alias push="git push origin"
 end
 
+# Environmental Variables
+set -gx EDITOR "/usr/bin/vim"
+set -gx MSYS2_PATH "/ucrt64/bin" "/mingw64/bin" "/clang64/bin" "/opt/bin" "/usr/local/bin" "/usr/bin"
+set USER_PATH "$HOME/bin" "$HOME/.local/bin" "$HOME/.opencode/bin"
+#set WIN_PATH (printf '"%s" ' (string split : (cygpath -up (powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','User')" | string trim)) | ))
+set WIN_PATH (string split : (cygpath -up (powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','User')" | string trim)))
+set -gx PATH $USER_PATH $MSYS2_PATH $WIN_PATH $ORIGINAL_PATH
+set -gx PAGER 'less'
+set -gx LESS '-RSM~gIsw'
+set -gx MSYS 'winsymlinks:nativestrict enable_pcon'
+set -gx OPENCODE_GIT_BASH_PATH '/c/msys64/ucrt64/bin/git'
+
 # Interactive shell
-if status --is-interactive
+if status is-interactive
     # environmental variables
-    set -x GPG_TTY (tty)
-    set -x SSH_AUTH_SOCK (gpgconf --list-dirs agent-ssh-socket)
-    set -x EDITOR "subl -w"
-    set -x PATH "$HOME/bin" "$HOME/.opencode/bin" "/c/Program Files/Sublime Text" "/ucrt64/bin" "/mingw64/bin" "/opt/bin" $MSYS2_PATH "/c/Program Files/dotnet"$ORIGINAL_PATH
-    set -x PAGER "less"
-    set -x LESS "-RSM~gIsw"
-    set -x DOTNET_CLI_TELEMETRY_OPTOUT 1
+    set -gx GPG_TTY (tty)
+    set -gx SSH_AUTH_SOCK (gpgconf --list-dirs agent-ssh-socket)
+    set -gx DOTNET_CLI_TELEMETRY_OPTOUT 1
+    # load environment secrets
+    if test -e "$HOME/.env"
+        source "$HOME/.env"
+    end
     # gpg-agent + scdaemon check
     ps -eaf | grep scdaemon >/dev/null 2>&1
     if test $status -eq 1
@@ -80,5 +92,20 @@ if status --is-interactive
     # command aliases
     aliases
     aliases_git
+        # set starship host tag for prompt
+        switch (hostname)
+            case 'arrakis.kyaulabs.com'
+                set -gx STARSHIP_HOST_TAG 'NYCB030'
+            case 'blackbox.kyaulabs.com'
+                set -gx STARSHIP_HOST_TAG 'NYCB006R'
+            case 'chloe.kyaulabs.com'
+                set -gx STARSHIP_HOST_TAG 'CHI2Z026'
+            case 'eternal.kyaulabs.com'
+                set -gx STARSHIP_HOST_TAG 'AMSD027'
+            case 'helios.kyaulabs.com'
+                set -gx STARSHIP_HOST_TAG 'US-WEST-OR-2'
+        end
     starship init fish | source
 end
+
+# vim: ft=fish sts=4 sw=4 ts=4 et :

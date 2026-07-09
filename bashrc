@@ -1,4 +1,4 @@
-#    $Arch: bashrc,v 1.003 2017/08/07 18:57:10 kyau Exp $
+# $KYAULabs: bashrc,v 1.0.4 2026/07/08 15:08:40 kyau Exp $
 
 # interactive check
 [[ $- != *i* ]] && return
@@ -11,11 +11,13 @@ SSH_AGENT_START=false
 shopt -s checkwinsize
 # Enable core dumping                                                            
 ulimit -c unlimited
+# Set pnpm home
+export PNPM_HOME="$HOME/.local/share/pnpm"
 # Set custom binary path
-export PATH="$HOME/bin:$PATH"
+export PATH="$HOME/bin:$PNPM_HOME:$PATH"
 # Basic user variables
 export EDITOR="vim"
-export EMAIL="kyau@kyau.org"
+export EMAIL="kyau@kyau.net"
 export HOSTNAME=`hostname`
 export IRCNAME="http://kyau.net/"
 export IRCNICK="kyau"

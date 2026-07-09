@@ -1,4 +1,4 @@
-# $KYAULabs: gitconfig,v 1.0.6 2026/06/18 00:30:19 kyau Exp $
+# $KYAULabs: gitconfig,v 1.0.7 2026/07/05 14:34:10 kyau Exp $
 
 [core]
     editor = vim
@@ -23,10 +23,16 @@
 
 [credential "https://github.com"]
     helper =
-	helper = !/usr/bin/gh auth git-credential
+    helper = !/usr/bin/env gh auth git-credential
 
 [credential "https://gist.github.com"]
     helper =
-	helper = !/usr/bin/gh auth git-credential
+    helper = !/usr/bin/env gh auth git-credential
+
+[safe]
+    directory = *
+
+[windows]
+    appendAtomically = false
 
 # vim: ft=gitconfig sts=4 sw=4 ts=4 et :

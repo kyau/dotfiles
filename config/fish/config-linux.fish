@@ -1,4 +1,4 @@
-# $KYAULabs: config.fish,v 1.2.3 2026/06/18 00:24:17 kyau Exp $
+# $KYAULabs: config.fish,v 1.2.4 2026/07/01 15:52:18 kyau Exp $
 
 # General {{{
 # Set a proper umask
@@ -14,16 +14,31 @@ function fish_title
 	dirs
 end
 # }}}
+# Global Variables {{{
+# Editor
+set -x EDITOR "vim"
+set -x GIT_EDITOR "$EDITOR"
+set -x VISUAL "$EDITOR"
+# Path
+if test -e /usr/bin/ruby
+	set -l _RUBY_PATH (ruby -e 'puts Gem.user_dir')
+end
+set -x PNPM_HOME "$HOME/.local/share/pnpm"
+set -x PATH "$HOME/bin" "$HOME/.local/bin" "$_RUBY_PATH/bin" "/usr/sbin" "/usr/local/sbin" "$PHPM_HOME" "$PNPM_HOME/bin" $PATH
+# Pager w/ color
+set -x PAGER "less"
+set -x LESS "-RSM~gIsw"
+# }}}
 # Interactive Shell {{{
 if status --is-interactive
 	# Always fix the delete key
 	tput smkx
+	# load environment secrets
+	if test -e "$HOME/.env"
+		source "$HOME/.env"
+	end
 	# System variables {{{
 	#ulimit -c unlimited
-	if test -e /usr/bin/ruby
-		set -l _RUBY_PATH (ruby -e 'puts Gem.user_dir')
-	end
-	set -x PATH "$HOME/bin" "$HOME/.local/bin" "$_RUBY_PATH/bin" "/usr/sbin" "/usr/local/sbin" $PATH
 	set -x CLICOLOR "1"
 	set -x LC_ALL "en_US.UTF-8"
 	set -x LC_CTYPE "en_US.UTF-8"
@@ -33,16 +48,9 @@ if status --is-interactive
 	# User variables {{{
 	set -x EMAIL "kyau@kyau.net"
 	set -x HOSTNAME (cat /proc/sys/kernel/hostname)
-	# Editor
-	set -x EDITOR "vim"
-	set -x GIT_EDITOR "$EDITOR"
-	set -x VISUAL "$EDITOR"
 	# IRC
 	set -x IRCNAME "https://kyau.net/"
 	set -x IRCNICK "kyau"
-	# Pager w/ color
-	set -x PAGER "less"
-	set -x LESS "-RSM~gIsw"
 	# `set -gx` replaced `setenv` in fish 2.6+
 	set -gx LESS_TERMCAP_mb (set_color -o red)
 	set -gx LESS_TERMCAP_md (set_color -o red)
@@ -60,14 +68,14 @@ if status --is-interactive
 		source "$HOME/.config/fish/aliases-bsd.fish"
 	end
 	# }}}
-	# SSH Agent {{{
+	# GPG/SSH Agent {{{
 	#source "$HOME/.config/fish/ssh-agent.fish"
-	#if test -z "$SSH_ENV"
-	#	set -xg SSH_ENV $HOME/.ssh/environment
-	#end
-	#if not __ssh_agent_is_started
-	#	__ssh_agent_start
-	#end
+	if test -z "$GPG_TTY"
+		set -xg GPG_TTY (tty)
+	end
+	if test -z "$SSH_AUTH_SOCK"
+		set -gx SSH_AUTH_SOCK (gpgconf --list-dirs agent-ssh-socket)
+	end
 	# }}}
 	# MOTD {{{
 	source "$HOME/.config/fish/motd.fish"
@@ -78,15 +86,15 @@ end
 # Starship (https://starship.rs) {{{
 switch $HOSTNAME
   case arrakis.kyaulabs.com
-    set -gx STARSHIP_LOCATION "NYCB030"
+    set -gx STARSHIP_HOST_TAG 'NYCB030'
   case blackbox.kyaulabs.com
-    set -gx STARSHIP_LOCATION "NYCB006R"
+    set -gx STARSHIP_HOST_TAG "NYCB006R"
   case chloe.kyaulabs.com
-    set -gx STARSHIP_LOCATION "CHI2Z026"
+    set -gx STARSHIP_HOST_TAG "CHI2Z026"
   case eternal.kyaulabs.com
-    set -gx STARSHIP_LOCATION "AMSD027"
+    set -gx STARSHIP_HOST_TAG "AMSD027"
   case helios.kyaulabs.com
-    set -gx STARSHIP_LOCATION "US-WEST-OR"
+    set -gx STARSHIP_HOST_TAG "US-WEST-OR"
 end
 starship init fish | source
 # }}}

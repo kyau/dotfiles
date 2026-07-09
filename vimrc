@@ -1,4 +1,4 @@
-" $KYAULabs: vimrc,v 1.1.2 2021/11/06 23:52:54 kyau Exp $
+" $KYAULabs: vimrc,v 1.1.3 2026/06/28 16:40:42 kyau Exp $
 
 " General {{{
 " ------------------------------------------------------------------------------
@@ -38,6 +38,9 @@ set fileformats=unix,dos,mac        " Use Unix as the standard file type
 set formatoptions+=qrn1             " When wrapping paragraphs, don't end lines
                                     "   with 1-letter words
 set t_Co=256                        " Always use 256-color mode
+set t_ZH=[3m                      " Italic begin
+set t_ZR=[23m                     " Italic end
+hi Comment cterm=italic
 " }}}
 " Status Line {{{
 " ------------------------------------------------------------------------------
