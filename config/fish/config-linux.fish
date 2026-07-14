@@ -24,7 +24,7 @@ if test -e /usr/bin/ruby
 	set -l _RUBY_PATH (ruby -e 'puts Gem.user_dir')
 end
 set -x PNPM_HOME "$HOME/.local/share/pnpm"
-set -x PATH "$HOME/bin" "$HOME/.local/bin" "$_RUBY_PATH/bin" "/usr/sbin" "/usr/local/sbin" "$PHPM_HOME" "$PNPM_HOME/bin" $PATH
+set -x PATH "$HOME/bin" "$HOME/.local/bin" "$HOME/.bun/bin" "$_RUBY_PATH/bin" "/usr/sbin" "/usr/local/sbin" "$PHPM_HOME" "$PNPM_HOME/bin" $PATH
 # Pager w/ color
 set -x PAGER "less"
 set -x LESS "-RSM~gIsw"
