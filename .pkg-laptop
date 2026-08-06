@@ -13,75 +13,58 @@ iotop
 nfs-utils
 openssh
 p7zip
+pnpm
 rclone
 reflector
-shellcheck-bin
 tmux
 vim
 # }}}
 # Hardware {{{
-i7z
+bolt
 cpupower
 exfatprogs
 fprintd
+fwupd
 intel-ucode
 libfprint
-libva-intel-driver
-libvdpau-va-gl
+intel-media-driver
 mesa
 networkmanager
 ntfs-3g
 pam-u2f
 pipewire
 pipewire-audio
-pipewire-pulse
+#pipewire-pulse
 pciutils
 pcsc-tools
+rtkit
 samba
+sof-firmware
 sshuttle
 sshfs
 thinkfan
 tlp
 upower
 usbutils
+vulkan-intel
 wireless_tools
 wireplumber
 # }}}
 # CLI {{{
-cli-visualizer
 ffmpeg
 flatpak
-gstreamer
-gst-plugins-base
-gst-plugins-good
-gst-libav
 irssi
-mpc
-ncmpcpp
 pigz
 # }}}
 # Wayland {{{
+hunspell-en_us
 plasma-meta
-discover
-kinfocenter
 kio-admin
 kio-extras
 kio-fuse
-plasma-browser-integration
-plasma-firewall
-plasma-integration
-plasma-login-manager
-plasma-nm
-plasma-pa
-plasma-settings
-plasma-thunderbolt
-plasma-vault
-powerdevil
-systemsettings
-xorg-xwayland
+#xorg-xwayland
 xdg-desktop-portal
 xdg-desktop-portal-kde
-xdg-desktop-portal-gtk
 xdg-user-dirs
 # }}}
 # Wayland: Apps {{{
@@ -104,7 +87,6 @@ mediainfo
 mpv
 obsidian
 onedrive-abraunegg
-opencode-desktop-bin
 okular
 showmethekey
 slop
@@ -116,8 +98,5 @@ virt-manager
 # Wayland: Fonts, Icons & Themes {{{
 ttf-agave-nerd
 flat-remix-git
-flat-remix-gtk
-noto-fonts
-noto-fonts-emoji
-ttf-dejavu
+
 # }}}
