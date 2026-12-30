@@ -1,2 +1,8 @@
 #!/bin/bash
-yt-dlp --cookies "/c/Users/SeanBruen/ytdl_cookies.txt" --embed-subs --embed-thumbnail --embed-metadata $1
+yt-dlp \
+  --cookies "~/.ytdl_cookies.txt" \
+  --embed-subs \
+  --embed-thumbnail \
+  --embed-metadata \
+  --output '%(playlist_index&{:02d}-|)s%(title)s.%(ext)s' \
+  "$@"

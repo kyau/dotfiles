@@ -1,2 +1,2 @@
 #!/bin/bash
-yt-dlp -o "%(title)s.%(ext)s" --cookies "/c/Users/SeanBruen/ytdl_cookies.txt" --embed-thumbnail --embed-metadata -x --audio-format flac --audio-quality 0 --progress $1
+yt-dlp -o "%(title)s.%(ext)s" --cookies "~/.ytdl_cookies.txt" --embed-thumbnail --embed-metadata -x --audio-format flac --audio-quality 0 --progress "$@"
