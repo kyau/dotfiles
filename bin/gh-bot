@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+
+# gh-bot – run gh commands as a dedicated bot user
+# Usage: gh-bot <gh-command> [args...]
+
+set -euo pipefail
+
+BOT_USER="${GH_BOT_USER:-kyaulabs-bot}"
+PROGNAME="$(basename "$0")"
+
+usage() {
+    cat <<EOF
+Usage: $PROGNAME <gh-command> [args...]
+
+Run GitHub CLI (gh) commands as the bot user '$BOT_USER'.
+
+This script fetches the authentication token for '$BOT_USER' and
+executes the given gh command with that token (via GH_TOKEN).
+
+If no command is provided, or if -h/--help is given, this help is shown.
+
+Environment:
+  GH_BOT_USER  Override the bot username (default: kyaulabs-bot)
+
+Examples:
+  $PROGNAME auth status
+  $PROGNAME repo list --limit 10
+  $PROGNAME issue create --title "Bug" --body "..."
+
+EOF
+}
+
+# 1. Ensure gh is installed
+if ! command -v gh &>/dev/null; then
+    echo "Error: 'gh' command not found. Please install GitHub CLI." >&2
+    exit 1
+fi
+
+# 2. No arguments → show help
+if [[ $# -eq 0 ]]; then
+    usage
+    exit 0
+fi
+
+# 3. Help flag → show help
+if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    usage
+    exit 0
+fi
+
+# 4. Fetch the bot's token (with proper error handling)
+TOKEN=$(gh auth token --user "$BOT_USER" 2>/dev/null) || {
+    echo "Error: Failed to retrieve authentication token for user '$BOT_USER'." >&2
+    echo "Make sure you are logged in with 'gh auth login' and that the user exists." >&2
+    exit 1
+}
+
+# 5. Guard against an empty token (should not happen, but safety first)
+if [[ -z "$TOKEN" ]]; then
+    echo "Error: Retrieved token is empty for user '$BOT_USER'." >&2
+    exit 1
+fi
+
+# 6. Export the token and execute gh with all passed arguments
+export GH_TOKEN="$TOKEN"
+exec gh "$@"

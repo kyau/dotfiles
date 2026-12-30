@@ -1,0 +1,263 @@
+#!/usr/bin/env fish
+# Standalone Fish command. Requires gh and jq. Generated repos use the template's object format.
+function usage
+    echo 'newrepo OWNER/NAME (--public | --private) [-d DESCRIPTION] [--clone] [--dry-run]
+newrepo OWNER/NAME --resume REPOSITORY_ID [--clone] [--dry-run]
+
+Owners: kyau, kyaulabs, hexforged. Sign in to github.com as kyau.
+Generates from the SHA-256 template main branch only. Creates develop on
+GitHub at the same commit, then verifies both branches before applying settings.
+--clone checks out develop in ./NAME and verifies SHA-256 and both remote refs.
+--dry-run reads the account and template without creating or changing anything.
+--resume retries setup on the exact generated repository, without resetting branches.
+Private repositories cannot use private vulnerability reporting. Other features
+depend on the plan, including Secret Protection and private rulesets.'
+end
+
+function fail
+    echo "newrepo: $argv" >&2
+    exit 1
+end
+
+function api
+    gh api --hostname github.com $argv
+end
+
+function sha256 -a slug
+    set -l algorithm (api repos/$slug/hash-algorithm --jq .hash_algorithm)
+    and test "$algorithm" = sha256
+end
+
+# Creating the ref on GitHub publishes develop without a separate local push.
+# Never move an existing branch, even during a retry.
+function setup_branches -a resume_id
+    set -l branches (api --paginate --slurp "repos/$repo/branches?per_page=100")
+    or fail 'Cannot check branches.'
+    set -l created no
+    if not echo "$branches" | jq -e 'any(.[][]; .name=="develop")' >/dev/null
+        api -X POST repos/$repo/git/refs -f ref=refs/heads/develop -f sha="$main_sha" --silent
+        or fail 'Could not create develop on GitHub. No existing branch was moved.'
+        set created yes
+    end
+    for delay in 0 1 2 4 8
+        sleep $delay
+        set -g remote_main (api repos/$repo/git/ref/heads/main --jq .object.sha)
+        or continue
+        set -g remote_develop (api repos/$repo/git/ref/heads/develop --jq .object.sha)
+        or continue
+        string match -rq '^[0-9a-f]{64}$' -- "$remote_main"; or continue
+        string match -rq '^[0-9a-f]{64}$' -- "$remote_develop"; or continue
+        if test "$remote_main" = "$main_sha"; and test "$remote_develop" = "$main_sha"
+            echo "Verified GitHub main and develop at $main_sha (SHA-256)."
+            return 0
+        end
+        if test -n "$resume_id"; and test "$created" = no
+            echo 'Preserved existing main and develop at their current commits.' >&2
+            return 0
+        end
+    end
+    fail 'Could not verify that GitHub main and develop match the initial SHA-256 commit. No branches were reset.'
+end
+
+function verify_clone -a folder
+    set -l format (git -C "$folder" rev-parse --show-object-format | string trim)
+    test "$format" = sha256; or return 1
+    set -l branch (git -C "$folder" branch --show-current | string trim)
+    test "$branch" = develop; or return 1
+    set -l tips (git -C "$folder" rev-parse refs/remotes/origin/main refs/remotes/origin/develop HEAD | string trim)
+    test (count $tips) -eq 3; and test "$tips[1]" = "$remote_main"
+    and test "$tips[2]" = "$remote_develop"; and test "$tips[3]" = "$remote_develop"
+end
+
+# These are the four exported rules. Only API input fields are retained.
+# Repository settings disable rebasing even though the develop export lists it.
+function rules
+    echo '[
+{"name":"main","target":"branch","enforcement":"active","conditions":{"ref_name":{"exclude":[],"include":["~DEFAULT_BRANCH"]}},"rules":[{"type":"deletion"},{"type":"non_fast_forward"},{"type":"required_signatures"},{"type":"pull_request","parameters":{"required_approving_review_count":1,"dismiss_stale_reviews_on_push":false,"required_reviewers":[],"require_code_owner_review":false,"dismissal_restriction":{"enabled":false,"allowed_actors":[]},"require_last_push_approval":false,"required_review_thread_resolution":false,"require_extra_approval_for_unattributed_changes":true,"allowed_merge_methods":["merge"]}}],"bypass_actors":[]},
+{"name":"develop","target":"branch","enforcement":"active","conditions":{"ref_name":{"exclude":[],"include":["refs/heads/develop"]}},"rules":[{"type":"deletion"},{"type":"non_fast_forward"},{"type":"required_signatures"},{"type":"pull_request","parameters":{"required_approving_review_count":1,"dismiss_stale_reviews_on_push":false,"required_reviewers":[],"require_code_owner_review":false,"dismissal_restriction":{"enabled":false,"allowed_actors":[]},"require_last_push_approval":false,"required_review_thread_resolution":false,"require_extra_approval_for_unattributed_changes":true,"allowed_merge_methods":["merge","rebase"]}}],"bypass_actors":[]},
+{"name":"feature","target":"branch","enforcement":"active","conditions":{"ref_name":{"exclude":["refs/heads/main","refs/heads/develop","refs/heads/release/**/*"],"include":["refs/heads/**/**"]}},"rules":[{"type":"deletion"},{"type":"required_signatures"},{"type":"non_fast_forward"}],"bypass_actors":[{"actor_id":470450,"actor_type":"User","bypass_mode":"always"},{"actor_id":135310113,"actor_type":"User","bypass_mode":"always"}]},
+{"name":"release","target":"branch","enforcement":"active","conditions":{"ref_name":{"exclude":[],"include":["refs/heads/release/**/*"]}},"rules":[{"type":"deletion"},{"type":"non_fast_forward"},{"type":"required_signatures"},{"type":"creation"}],"bypass_actors":[{"actor_id":470450,"actor_type":"User","bypass_mode":"always"},{"actor_id":135310113,"actor_type":"User","bypass_mode":"always"}]}
+]'
+end
+
+function ensure_rule -a policy existing
+    set -l rule_name (echo "$policy" | jq -r .name | string trim)
+    set -l ids (echo "$existing" | jq -r --arg name "$rule_name" '.[][] | select(.name==$name) | .id' | string trim)
+    if test (count $ids) -gt 1
+        echo "Multiple repository rulesets named $rule_name, refusing to overwrite." >&2
+        return 1
+    else if test (count $ids) -eq 0
+        set ids (echo "$policy" | api -X POST repos/$repo/rulesets --input - --jq .id)
+        or return 1
+    end
+    # Preserve later edits on resume. A conflict needs explicit review.
+    api repos/$repo/rulesets/$ids[1] | jq -e --argjson expected "$policy" '
+        def normalize: {name,target,enforcement,conditions,
+          bypass_actors:(.bypass_actors | sort_by(.actor_type,.actor_id)),
+          rules:(.rules | sort_by(.type))};
+        normalize == ($expected | normalize)' >/dev/null
+    and return 0
+    echo "Could not verify $rule_name. Inspect https://github.com/$repo/settings/rules" >&2
+    return 1
+end
+
+function setup_bot
+    set -l invitation (api -X PUT repos/$repo/collaborators/kyaulabs-bot -f permission=push --jq '.id // empty')
+    or return 1
+    if test -n "$invitation"
+        echo "Write invitation sent to kyaulabs-bot. Access starts on acceptance." >&2
+        return 1
+    end
+    test (api repos/$repo/collaborators/kyaulabs-bot/permission --jq .role_name) = write
+end
+
+function setup_security
+    # GitHub's PUT enables both Dependabot alerts and the dependency graph.
+    if not api -X PUT repos/$repo/vulnerability-alerts --silent
+        set -ga incomplete 'Dependabot alerts and dependency graph'
+    else if not api repos/$repo/vulnerability-alerts --silent
+        set -ga incomplete 'Dependabot alerts verification'
+    end
+    if test "$visibility" = public
+        if not api -X PUT repos/$repo/private-vulnerability-reporting --silent
+            set -ga incomplete 'private vulnerability reporting'
+        else if test (api repos/$repo/private-vulnerability-reporting --jq .enabled) != true
+            set -ga incomplete 'private vulnerability reporting verification'
+        end
+    else
+        echo 'Private vulnerability reporting is available only for public repositories.' >&2
+    end
+    if not api -X PATCH repos/$repo -f 'security_and_analysis[secret_scanning][status]=enabled' |
+            jq -e '.security_and_analysis.secret_scanning.status=="enabled"' >/dev/null
+        set -ga incomplete 'Secret Protection'
+    end
+end
+
+argparse -n newrepo -x public,private,resume -x description,resume \
+    h/help public private 'd/description=' clone dry-run 'resume=' -- $argv
+or exit 2
+if set -q _flag_help
+    usage
+    exit 0
+end
+if test (count $argv) -ne 1
+    usage >&2
+    exit 2
+end
+if not set -q _flag_private; and not set -q _flag_public; and not set -q _flag_resume
+    usage >&2
+    exit 2
+end
+set -g repo "$argv[1]"
+string match -rq '^(kyau|kyaulabs|hexforged)/[A-Za-z0-9._-]{1,100}$' -- "$repo"
+or fail 'Expected an allowed OWNER/NAME.'
+set parts (string split / -- "$repo")
+set owner "$parts[1]"
+set name "$parts[2]"
+string match -riq '^(\.{1,2}|.*\.git)$' -- "$name"; and fail 'Invalid repository name.'
+if set -q _flag_clone
+    command -sq git; or fail 'Missing git for --clone.'
+    test -e "./$name"; and fail "Clone path ./$name already exists."
+end
+for tool in gh jq
+    command -sq $tool; or fail "Missing $tool."
+end
+set -gx GH_HOST github.com
+set -gx GH_PROMPT_DISABLED 1
+set -g template kyaulabs/template
+set -g incomplete
+set -g visibility public
+set -q _flag_private; and set visibility private
+set -l account (api user --jq .login)
+test "$account" = kyau; or fail 'Run gh auth switch --hostname github.com --user kyau first.'
+set source (api repos/$template)
+or fail "Cannot read $template."
+set source_node (echo "$source" | jq -r '.node_id' | string trim)
+echo "$source" | jq -e '.is_template and (.archived|not) and .full_name=="kyaulabs/template" and .default_branch=="main"' >/dev/null
+and sha256 $template
+or fail 'The source must be the active SHA-256 template on main.'
+rules | jq -e '([.[].name]|sort)==["develop","feature","main","release"] and all(.[]; .enforcement=="active" and .target=="branch")' >/dev/null
+or fail 'Invalid embedded rulesets.'
+
+if set -q _flag_resume
+    string match -rq '^[1-9][0-9]*$' -- "$_flag_resume"; or fail 'Use the numeric repository ID printed on creation.'
+    set -g rid "$_flag_resume"
+    echo "Resume $repo (ID $rid)."
+else
+    echo "Generate $visibility $repo from $template (SHA-256)."
+end
+if set -q _flag_dry_run
+    echo 'No changes made. Verify SHA-256, create develop from main on GitHub if missing,'
+    echo 'verify both remote branches, enable sponsorships,'
+    echo 'disable wiki, squash and rebase, grant kyaulabs-bot Write, and activate'
+    echo 'main, develop, feature and release. Enable dependency graph, Dependabot'
+    echo 'alerts, Secret Protection and private vulnerability reporting where supported.'
+    exit 0
+end
+
+if not set -q _flag_resume
+    set -l args -f "owner=$owner" -f "name=$name" -F include_all_branches=false -F private=false
+    if set -q _flag_private
+        set args[-1] private=true
+    end
+    set -q _flag_description; and set -a args -f "description=$_flag_description"
+    # Template generation inherits the source hash algorithm. GitHub has no
+    # hash_algorithm override on /generate. Check both repositories explicitly.
+    set -g rid (api -X POST repos/$template/generate $args --jq .id)
+    or fail "Creation failed. No existing repository was configured."
+    string match -rq '^[1-9][0-9]*$' -- "$rid"; or fail "Check https://github.com/$repo for the creation result."
+    echo "Created https://github.com/$repo (ID $rid). To retry setup: newrepo $repo --resume $rid"
+end
+
+# Generation is asynchronous. Check identity and provenance before any writes.
+set -g node
+set -g main_sha
+for delay in 0 1 2 3 5 8 13 21
+    sleep $delay
+    set details (api repos/$repo 2>/dev/null); or continue
+    echo "$details" | jq -e --arg slug "$repo" --arg id "$rid" '
+      (.id|tostring)==$id and .full_name==$slug and .permissions.admin and (.archived|not)' >/dev/null
+    or fail "Repository ID, name, permissions or archive status mismatch for $repo."
+    set visibility (echo "$details" | jq -r .visibility | string trim)
+    set node (echo "$details" | jq -r .node_id | string trim)
+    set linked (api graphql -f id="$node" -f query='query($id:ID!){node(id:$id){... on Repository{templateRepository{id} defaultBranchRef{name target{oid}}}}}' 2>/dev/null)
+    or continue
+    echo "$linked" | jq -e --arg src "$source_node" '
+        .data.node | .templateRepository.id==$src and .defaultBranchRef.name=="main" and .defaultBranchRef.target.oid!=null' >/dev/null
+    or continue
+    set main_sha (echo "$linked" | jq -r .data.node.defaultBranchRef.target.oid | string trim)
+    break
+end
+test -n "$main_sha"; or fail "Unable to verify generation from $template and a populated main branch."
+sha256 "$repo"; or fail "Cannot verify SHA-256 on $repo. No settings changed."
+string match -rq '^[0-9a-f]{64}$' -- "$main_sha"; or fail 'Invalid SHA-256 main commit ID.'
+setup_branches "$_flag_resume"
+
+if not api -X PATCH repos/$repo -F has_wiki=false -F allow_merge_commit=true \
+        -F allow_squash_merge=false -F allow_rebase_merge=false |
+        jq -e '.has_wiki==false and .allow_merge_commit and .allow_squash_merge==false and .allow_rebase_merge==false' >/dev/null
+    set -a incomplete 'wiki or merge methods'
+end
+if not api graphql -f id="$node" -f query='mutation($id:ID!){updateRepository(input:{repositoryId:$id,hasSponsorshipsEnabled:true}){repository{hasSponsorshipsEnabled}}}' |
+        jq -e '.data.updateRepository.repository.hasSponsorshipsEnabled==true' >/dev/null
+    set -a incomplete sponsorships
+end
+setup_bot; or set -a incomplete 'kyaulabs-bot Write'
+setup_security
+set existing (api --paginate --slurp "repos/$repo/rulesets?includes_parents=false&per_page=100")
+or fail 'Could not list repository rulesets.'
+for policy in (rules | jq -c '.[]' | string trim)
+    ensure_rule "$policy" "$existing"; or set -a incomplete (echo "$policy" | jq -r '.name+" ruleset"' | string trim)
+end
+
+if set -q incomplete[1]
+    echo "Incomplete: "(string join ', ' $incomplete) >&2
+    fail "After addressing the errors, run newrepo $repo --resume $rid"
+end
+echo "Configured https://github.com/$repo (SHA-256, main + develop)."
+if set -q _flag_clone
+    gh repo clone "$repo" "./$name" -- --branch develop
+    or fail 'Remote configured. Local clone failed.'
+    verify_clone "./$name"; or fail 'Remote configured. Check the clone format and branch tips.'
+    echo "Verified SHA-256 clone in ./$name on develop."
+end

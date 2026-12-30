@@ -1,17 +1,19 @@
-# $KYAULabs: config,v 1.2.2 2026/06/18 00:05:39 kyau Exp $
+# $KYAULabs: config,v 1.2.3 2026/12/24 10:59:06 kyau Exp $
 
 # KYAU Labs
-Host *.kyaulabs *.kyaulabs.com
+Host *.kyaulabs *.kyaulabs.com 10.0.10.* 10.4.20.*
 	Port 4222
 	ForwardAgent yes
 	StreamLocalBindUnlink yes
-	RemoteForward /home/kyau/.gnupg/S.gpg-agent.extra /home/kyau/.gnupg/S.gpg-agent
-	
+	RemoteForward /run/user/1000/gnupg/S.gpg-agent /run/user/1000/gnupg/S.gpg-agent
+	RemoteForward /run/user/1000/gnupg/S.gpg-agent.extra /run/user/1000/gnupg/S.gpg-agent.extra
+	ExitOnForwardFailure yes
+
 # Global
 Host *
 	User kyau
 	Port 22
-	KexAlgorithms curve25519-sha256@libssh.org,diffie-hellman-group-exchange-sha256
+	KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256@libssh.org,diffie-hellman-group-exchange-sha256
 	#PasswordAuthentication no
 	ChallengeResponseAuthentication no
 	PubkeyAuthentication yes

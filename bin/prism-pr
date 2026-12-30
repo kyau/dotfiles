@@ -1,0 +1,101 @@
+#!/usr/bin/env fish
+
+function usage
+    printf '%s\n' \
+        "Usage: prism-pr [OPTIONS] BRANCH TMP_DIR" \
+        "" \
+        "Create a GitHub pull request using title.txt and body.md from TMP_DIR." \
+        "Automatically assign kyau and kyaulabs-bot to each pull request." \
+        "Relative TMP_DIR values are resolved beneath /tmp for compatibility with" \
+        "the original script." \
+        "" \
+        "Options:" \
+        "  -b, --base BRANCH       Target branch (default: develop)" \
+        "  -r, --repo OWNER/REPO   Repository (default: current repository)" \
+        "      --title-file FILE   PR title file (default: TMP_DIR/title.txt)" \
+        "      --body-file FILE    PR body file (default: TMP_DIR/body.md)" \
+        "  -n, --dry-run           Print the command without creating a PR" \
+        "  -h, --help              Show this help" \
+        "" \
+        "Arguments:" \
+        "  BRANCH                  Source branch for the pull request" \
+        "  TMP_DIR                 Directory containing title.txt and body.md" \
+        "" \
+        "Examples:" \
+        "  prism-pr fix/issue-123 tmp.2WzTFyVneB" \
+        "  prism-pr --base main feature/new-ui /tmp/pr-content" \
+        "  prism-pr --repo owner/project --dry-run my-branch /tmp/pr-content"
+end
+
+function fail
+    printf 'prism-pr: error: %s\n' "$argv" >&2
+    printf "Try 'prism-pr --help' for more information.\n" >&2
+    exit 1
+end
+
+argparse h/help 'b/base=' 'r/repo=' 'title-file=' 'body-file=' n/dry-run -- $argv
+or begin
+    printf "Try 'prism-pr --help' for more information.\n" >&2
+    exit 2
+end
+
+if set -q _flag_help
+    usage
+    exit 0
+end
+
+if test (count $argv) -ne 2
+    fail 'expected BRANCH and TMP_DIR'
+end
+
+set -l branch $argv[1]
+set -l tmp_dir $argv[2]
+set -l base develop
+set -q _flag_base; and set base $_flag_base
+
+#if not string match -q '/*' -- $tmp_dir
+#    set tmp_dir /tmp/$tmp_dir
+#end
+
+set -l title_file $tmp_dir/title.txt
+set -l body_file $tmp_dir/body.md
+set -q _flag_title_file; and set title_file $_flag_title_file
+set -q _flag_body_file; and set body_file $_flag_body_file
+
+command -q gh-bot; or fail "'gh-bot' was not found in PATH"
+
+test -d "$tmp_dir"; or fail "temporary directory does not exist: $tmp_dir"
+test -r "$title_file"; or fail "title file is not readable: $title_file"
+test -r "$body_file"; or fail "body file is not readable: $body_file"
+test -s "$title_file"; or fail "title file is empty: $title_file"
+
+set -l title (string collect < "$title_file")
+set title (string trim -- "$title")
+test -n "$title"; or fail "title file contains only whitespace: $title_file"
+
+set -l repo
+if set -q _flag_repo
+    set repo $_flag_repo
+else
+    set repo (gh-bot repo view --json nameWithOwner --jq .nameWithOwner)
+    or fail 'could not determine the current GitHub repository'
+    test -n "$repo"; or fail 'GitHub returned an empty repository name'
+end
+
+set -l command gh-bot pr create \
+    --repo "$repo" \
+    --base "$base" \
+    --head "$branch" \
+    --assignee kyau,kyaulabs-bot \
+    --title "$title" \
+    --body-file "$body_file"
+
+if set -q _flag_dry_run
+    string escape -- $command | string join ' '
+    exit 0
+end
+
+$command
+or fail 'GitHub CLI failed to create the pull request'
+
+# vim: ft=fish sw=4 sts=4 ts=4 et:

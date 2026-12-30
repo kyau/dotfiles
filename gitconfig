@@ -5,12 +5,13 @@
 
 [user]
     email = kyau@kyau.net
-    name = Sean Bruen
+    name = kyau
     signingkey = 1F125B5425110CCE
 
 [alias]
     ls = log --all --format=format:'%C(red)%h%C(reset)%C(bold) -%C(yellow)%d%C(reset) %s %C(green)(%ar)%C(reset) %C(cyan)[%an]%C(reset)' --graph
     ll = log --all --format=format:'%C(red)%h%C(reset)%C(bold) -%C(yellow)%d%C(reset) %s %C(green)(%ar)%C(reset) %C(cyan)[%an]%C(reset)%n%b%C(reset)' --graph --numstat
+    sw = switch
 
 [init]
     defaultBranch = main
@@ -36,3 +37,5 @@
     appendAtomically = false
 
 # vim: ft=gitconfig sts=4 sw=4 ts=4 et :
+[credential]
+	helper = /usr/lib/git-core/git-credential-libsecret

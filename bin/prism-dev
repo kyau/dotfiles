@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+PI_LAUNCHER="${PI_LAUNCHER:-$HOME/.local/share/pnpm/bin/pi}"
+PRISM_REPO="${PRISM_REPO:-$HOME/projects/kyaulabs/prism}"
+RPIV="${RPIV:-$HOME/.pi/agent/npm/node_modules/@juicesharp/rpiv-ask-user-question}"
+ZENTUI="${ZENTUI:-$HOME/.pi/agent/npm/node_modules/pi-zentui}"
+PI_WIDGETS="${PI_WIDGETS:-$HOME/.pi/agent/npm/node_modules/@kyaulabs/pi-widgets}"
+PI_IMAGES_EXTENSION="${PI_IMAGES_EXTENSION:-$HOME/projects/kyaulabs/pi-images}"
+PRISM_THEME="${PRISM_THEME:-$HOME/.pi/agent/themes/euphrasia.json}"
+DEV_BIN="${XDG_CACHE_HOME:-$HOME/.cache}/prism-dev/bin"
+
+if [[ ! -x "$PI_LAUNCHER" ]]; then
+    printf 'prism-dev: Pi executable not found: %s\n' "$PI_LAUNCHER" >&2
+    exit 127
+fi
+
+for extension in "$RPIV" "$ZENTUI" "$PI_WIDGETS" "$PI_IMAGES_EXTENSION"; do
+    if [[ ! -e "$extension" ]]; then
+        printf 'prism-dev: extension path does not exist: %s\n' "$extension" >&2
+        exit 1
+    fi
+done
+
+if [[ ! -f "$PRISM_THEME" ]]; then
+    printf 'prism-dev: theme file does not exist: %s\n' "$PRISM_THEME" >&2
+    exit 1
+fi
+
+mkdir -p "$DEV_BIN"
+ln -sfn \
+    "$PRISM_REPO/packages/prism-core/scripts/prism-tool.js" \
+    "$DEV_BIN/prism-tool"
+
+LOCAL_PRISM_PROMPT=$(
+    cat "$PRISM_REPO/packages/prism-core/AGENTS.md"
+)
+
+exec env PATH="$DEV_BIN:$PATH" "$PI_LAUNCHER" \
+    --no-extensions \
+    -e "$RPIV" -e "$ZENTUI" \
+    -e "$PI_WIDGETS" -e "$PI_IMAGES_EXTENSION" \
+    -e "$PRISM_REPO/packages/prism-core" \
+    -e "$PRISM_REPO/packages/prism-php-web" \
+    --no-skills \
+    --no-prompt-templates \
+    --no-themes \
+    --theme "$PRISM_THEME" \
+    --use-theme euphrasia \
+    --no-context-files \
+    --append-system-prompt "$LOCAL_PRISM_PROMPT" \
+    --approve \
+    "$@"
+
+#pi --no-extensions -e "$HOME/.pi/agent/npm/node_modules/@router-for-me/pi-cliproxyapi-provider" --no-skills --no-prompt-templates --no-themes --no-context-files --append-system-prompt '' --approve

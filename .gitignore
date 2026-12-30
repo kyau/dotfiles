@@ -47,6 +47,7 @@ config/ranger/colorschemes/__init__.py
 ## tmux
 tmux/plugins/tpm
 tmux/plugins/tmux-clima
+tmux/plugins/tmux-euphrasia
 tmux/plugins/tmux-prefix-highlight
 tmux/plugins/tmux-sensible
 
